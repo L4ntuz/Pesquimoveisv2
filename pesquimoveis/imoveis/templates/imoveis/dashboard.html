@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard - Qualidade dos Bairros (DARK)</title>
+
+    <!-- Bootstrap 5 -->
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+    <style>
+        /* DEIXAR MUITO CLARO QUE É DARK */
+        body {
+            background-color: #000000 !important;
+            color: #e0e0e0 !important;
+        }
+
+        .navbar-dark {
+            background-color: #111111 !important;
+        }
+
+        .card {
+            background-color: #121212 !important;
+            border: 1px solid #333333;
+        }
+
+        .card-header {
+            border-bottom: 1px solid #333333;
+        }
+
+        .table-dark {
+            --bs-table-bg: #121212;
+            --bs-table-striped-bg: #181818;
+            --bs-table-hover-bg: #202020;
+            color: #e0e0e0;
+        }
+
+        .badge-ranking {
+            font-size: 0.85rem;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 320px;
+        }
+    </style>
+</head>
+<body>
+
+<!-- DEBUG GIGANTE PRA TER CERTEZA -->
+<div class="text-center py-3" style="background:#222; margin-bottom: 0;">
+    <h1 style="color:#00ff88; font-weight:bold; margin:0;">
+        DASHBOARD DARK MODE – NOVO TEMPLATE
+    </h1>
+    <small class="text-muted">Se você está vendo esse texto verde neon, o template certo está carregado.</small>
+</div>
+
+<nav class="navbar navbar-dark mb-4">
+    <div class="container-fluid">
+        <span class="navbar-brand mb-0 h1">Dashboard de Qualidade dos Bairros</span>
+
+        <!-- Link corrigido para a home -->
+        <a href="/" class="btn btn-outline-light btn-sm">
+            Voltar à busca de CEP
+        </a>
+    </div>
+</nav>
+
+<div class="container mb-5">
+
+    {% if ranking and ranking|length > 0 %}
+        {% with top=ranking.0 %}
+        <!-- CARDS DE RESUMO -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-3">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h6 class="card-subtitle mb-2 text-muted">Melhor bairro</h6>
+                        <h4 class="card-title">{{ top.bairro }}</h4>
+                        <span class="badge bg-success badge-ranking">Nota: {{ top.nota|floatformat:2 }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h6 class="card-subtitle mb-2 text-muted">Bairros avaliados</h6>
+                        <h3 class="card-title">{{ ranking|length }}</h3>
+                        <span class="badge bg-info badge-ranking">Com indicadores cadastrados</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                {% with melhor_saude=ranking|dictsortreversed:"saude"|first %}
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h6 class="card-subtitle mb-2 text-muted">Melhor em saúde</h6>
+                        <h5 class="card-title">{{ melhor_saude.1.bairro }}</h5>
+                        <span class="badge bg-primary badge-ranking">
+                            Hospitais/UBS: {{ melhor_saude.1.saude|floatformat:0 }}
+                        </span>
+                    </div>
+                </div>
+                {% endwith %}
+            </div>
+
+            <div class="col-md-3">
+                {% with melhor_edu=ranking|dictsortreversed:"educacao"|first %}
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h6 class="card-subtitle mb-2 text-muted">Melhor em educação</h6>
+                        <h5 class="card-title">{{ melhor_edu.1.bairro }}</h5>
+                        <span class="badge bg-warning text-dark badge-ranking">
+                            Índice educacional: {{ melhor_edu.1.educacao|floatformat:2 }}
+                        </span>
+                    </div>
+                </div>
+                {% endwith %}
+            </div>
+        </div>
+        {% endwith %}
+
+        <!-- GRÁFICOS -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-6">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header">
+                        Top 5 bairros - Nota geral
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="chartRanking"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header">
+                        Comparação dos Top 5 (Saúde x Educação x Mortalidade)
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="chartRadar"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TABELA COMPLETA -->
+        <div class="card shadow-sm">
+            <div class="card-header">
+                Ranking completo dos bairros
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-dark table-striped table-hover mb-0">
+                        <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Bairro</th>
+                            <th>Hospitais/UBS</th>
+                            <th>Índice educacional</th>
+                            <th>Mortalidade (óbitos/100 mil)</th>
+                            <th>Nota final</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for item in ranking %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td>{{ item.bairro }}</td>
+                            <td>{{ item.saude|floatformat:0 }}</td>
+                            <td>{{ item.educacao|floatformat:2 }}</td>
+                            <td>
+                                {% if item.mortalidade %}
+                                    {{ item.mortalidade|floatformat:1 }}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                            <td><strong>{{ item.nota|floatformat:2 }}</strong></td>
+                        </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    {% else %}
+        <div class="alert alert-warning mt-4">
+            Não há indicadores cadastrados para montar o dashboard.
+        </div>
+    {% endif %}
+</div>
+
+<!-- SCRIPTS DOS GRÁFICOS -->
+<script>
+{% if ranking and ranking|length > 0 %}
+
+const top5 = [
+    {% for item in ranking|slice:":5" %}
+    {
+        bairro: "{{ item.bairro|escapejs }}",
+        nota: {{ item.nota|floatformat:2 }},
+        saude: {{ item.saude|default:0 }},
+        educacao: {{ item.educacao|default:0 }},
+        mortalidade: {{ item.mortalidade|default:"0" }}
+    }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+];
+
+const labelsTop5 = top5.map(i => i.bairro);
+const notasTop5 = top5.map(i => i.nota);
+
+// Ranking - gráfico de barras
+new Chart(document.getElementById('chartRanking'), {
+    type: 'bar',
+    data: {
+        labels: labelsTop5,
+        datasets: [{
+            label: 'Nota geral',
+            data: notasTop5,
+            backgroundColor: '#00ff88'
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: { labels: { color: '#e0e0e0' } }
+        },
+        scales: {
+            x: { ticks: { color: '#e0e0e0' }},
+            y: { ticks: { color: '#e0e0e0' }}
+        }
+    }
+});
+
+// Radar – saúde x educação x mortalidade
+function mortScore(m) {
+    m = parseFloat(m);
+    if (!m || m <= 0) return 0;
+    return 1 / m; // quanto menor a mortalidade, maior a pontuação
+}
+
+new Chart(document.getElementById('chartRadar'), {
+    type: 'radar',
+    data: {
+        labels: ['Saúde', 'Educação', 'Mortalidade (1/x)'],
+        datasets: top5.map(item => ({
+            label: item.bairro,
+            data: [item.saude, item.educacao, mortScore(item.mortalidade)],
+        }))
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: { labels: { color: '#e0e0e0' } }
+        },
+        scales: {
+            r: {
+                pointLabels: { color: '#e0e0e0' },
+                grid: { color: '#333' }
+            }
+        }
+    }
+});
+
+{% endif %}
+</script>
+
+</body>
+</html>

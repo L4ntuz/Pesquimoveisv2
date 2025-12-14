@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Pesquimóveis - Análise por CEP</title>
+
+    <!-- Bootstrap -->
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+
+    <!-- Leaflet -->
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+    :root{
+        --bg-1:#0b1220;         /* fundo principal */
+        --bg-2:#070b14;         /* fundo mais escuro */
+        --card:#0f172a;         /* card base (mais claro que o fundo) */
+        --card-2:#111c33;       /* variação */
+        --border:rgba(148,163,184,.22);
+        --border-strong:rgba(148,163,184,.32);
+
+        --text:#f3f4f6;         /* texto principal */
+        --muted:#cbd5e1;        /* texto secundário (bem legível) */
+        --muted-2:#94a3b8;      /* texto terciário */
+
+        --title:#ffffff;
+        --accent:#22c55e;       /* verde */
+        --blue:#3b82f6;
+        --cyan:#06b6d4;
+
+        --shadow: 0 10px 30px rgba(0,0,0,.35);
+        --shadow-soft: 0 6px 18px rgba(0,0,0,.25);
+        --radius: 16px;
+    }
+
+    body{
+        background:
+            radial-gradient(1200px 600px at 15% 0%, rgba(59,130,246,.22), transparent 60%),
+            radial-gradient(900px 500px at 85% 10%, rgba(6,182,212,.18), transparent 55%),
+            radial-gradient(circle at top, #111827 0%, var(--bg-1) 45%, var(--bg-2) 100%);
+        color: var(--text);
+        min-height: 100vh;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    .app-shell{
+        max-width: 1100px;
+    }
+
+    .brand-title{
+        font-weight: 800;
+        letter-spacing: .05em;
+        color: var(--title);
+        text-shadow: 0 2px 12px rgba(0,0,0,.35);
+    }
+
+    /* Cards principais */
+    .hero-card,
+    .card-dark{
+        background: linear-gradient(180deg, rgba(15,23,42,.96), rgba(2,6,23,.96));
+        border-radius: var(--radius);
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(6px);
+    }
+
+    .card-dark{
+        background: linear-gradient(180deg, rgba(17,28,51,.92), rgba(2,6,23,.94));
+        border: 1px solid var(--border-strong);
+        box-shadow: var(--shadow-soft);
+    }
+
+    .card-dark .card-header{
+        border-bottom: 1px solid var(--border);
+        background: rgba(2,6,23,.35);
+        color: var(--title);
+        font-weight: 700;
+    }
+
+    /* Texto dentro de cards: aumenta contraste */
+    .hero-card p,
+    .card-dark p,
+    .hero-card li,
+    .card-dark li,
+    .hero-card span,
+    .card-dark span{
+        color: var(--text);
+    }
+
+    /* Labels (negrito) */
+    .card-dark p b,
+    .hero-card p b{
+        color: var(--title);
+        font-weight: 700;
+    }
+
+    /* Texto secundário (muito importante p/ leitura) */
+    .text-muted,
+    small,
+    .card-dark small{
+        color: var(--muted) !important;
+        opacity: 1 !important;
+    }
+
+    /* Inputs */
+    .hero-card .form-control{
+        background-color: rgba(2,6,23,.75);
+        border: 1px solid rgba(148,163,184,.25);
+        color: var(--text);
+        border-radius: 12px;
+        padding: 12px 14px;
+    }
+
+    .hero-card .form-control::placeholder{
+        color: var(--muted-2);
+    }
+
+    .hero-card .form-control:focus{
+        border-color: rgba(59,130,246,.65);
+        box-shadow: 0 0 0 .2rem rgba(59,130,246,.18);
+        background-color: rgba(2,6,23,.85);
+        color: var(--text);
+    }
+
+    /* Botão */
+    .btn-primary{
+        background: linear-gradient(90deg, var(--blue), var(--cyan));
+        border: none;
+        font-weight: 700;
+        border-radius: 12px;
+        padding: 12px 14px;
+        box-shadow: 0 10px 20px rgba(6,182,212,.12);
+    }
+
+    .btn-primary:hover{
+        filter: brightness(1.07);
+        transform: translateY(-1px);
+        transition: .15s ease;
+    }
+
+    /* Autocomplete */
+    #sugestoes{
+        position: absolute;
+        width: 100%;
+        z-index: 1000;
+        max-height: 250px;
+        overflow-y: auto;
+        border-radius: 12px;
+        box-shadow: var(--shadow-soft);
+    }
+
+    .list-group-item{
+        background: rgba(15,23,42,.98);
+        color: var(--text);
+        border: 1px solid rgba(148,163,184,.18);
+    }
+
+    .list-group-item:hover{
+        cursor: pointer;
+        background: rgba(30,41,59,.98);
+    }
+
+    /* Mapa */
+    #map{
+        height: 380px;
+        width: 100%;
+        border-radius: 12px;
+        border: 1px solid rgba(148,163,184,.24);
+        box-shadow: var(--shadow-soft);
+        overflow: hidden;
+    }
+
+    /* Badges */
+    .badge-soft{
+        background-color: rgba(59,130,246,.18);
+        color: #e0f2fe;
+        border: 1px solid rgba(59,130,246,.25);
+        font-weight: 700;
+        padding: .35rem .55rem;
+        border-radius: 999px;
+    }
+
+    /* Alertas mais legíveis no dark */
+    .alert{
+        border-radius: 14px;
+        border: 1px solid rgba(148,163,184,.18);
+        box-shadow: var(--shadow-soft);
+    }
+
+    .alert-warning{
+        background: rgba(245,158,11,.18);
+        color: #fde68a;
+        border-color: rgba(245,158,11,.22);
+    }
+
+    .alert-info{
+        background: rgba(6,182,212,.16);
+        color: #cffafe;
+        border-color: rgba(6,182,212,.22);
+    }
+
+    .alert-danger{
+        background: rgba(239,68,68,.14);
+        color: #fecaca;
+        border-color: rgba(239,68,68,.22);
+    }
+</style>
+
+</head>
+
+<body>
+
+<div class="container app-shell py-4">
+
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h3 class="brand-title text-white mb-0">PESQUIMÓVEIS</h3>
+            <small class="text-secondary">Saúde, educação, segurança e valor de mercado por CEP na cidade de São Paulo</small>
+        </div>
+        <span class="badge bg-dark border border-secondary">
+            Protótipo TCC · Django + APIs públicas
+        </span>
+    </div>
+
+    <!-- FORMULÁRIO PRINCIPAL -->
+    <div class="hero-card p-4 shadow-lg mb-4">
+        <h4 class="text-white mb-3">Busque um endereço pelo CEP ou nome da rua</h4>
+        <p class="text-secondary mb-3">
+            Digite um CEP ou comece a escrever o logradouro/bairro para ver sugestões em tempo real.
+            Ao buscar, o sistema analisa dados públicos e de mercado associados ao bairro.
+        </p>
+
+        <form method="POST" class="position-relative">
+            {% csrf_token %}
+
+            <div class="mb-3 position-relative">
+                <label for="cep" class="form-label">CEP ou endereço</label>
+
+                <input type="text"
+                       name="cep"
+                       id="cep"
+                       class="form-control form-control-lg"
+                       placeholder="Ex: 03441020 ou Rua Barreto de Menezes"
+                       value="{{ cep_digitado }}">
+
+                <!-- Sugestões -->
+                <div id="sugestoes" class="list-group mt-1"></div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mt-3">
+                <small class="text-secondary">
+                    CEP via ViaCEP · Mapas via OpenStreetMap/Overpass · Criminalidade via SSP-SP (cadastrado) ·
+                    Valor m² via fontes imobiliárias.
+                </small>
+                <button type="submit" class="btn btn-primary px-4">
+                    Buscar
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ALERTA DE ERRO -->
+    {% if erro %}
+        <div class="alert alert-danger shadow-sm mb-4">
+            {{ erro }}
+        </div>
+    {% endif %}
+
+    <!-- RANKING TOP 10 BAIRROS (FIXO / DEMONSTRATIVO) -->
+    {% if ranking_top10 %}
+        <div class="card card-dark shadow-sm mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <strong>Top 10 bairros com melhor qualidade geral</strong><br>
+                    <small class="text-secondary">
+                        Ranking ilustrativo para o protótipo, com base em saúde, educação e mortalidade.
+                    </small>
+                </div>
+                <span class="badge badge-soft">
+                    {{ ranking_top10|length }} bairros listados
+                </span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 table-dark align-middle">
+                        <thead class="small text-uppercase text-secondary">
+                        <tr>
+                            <th class="ps-3">#</th>
+                            <th>Bairro</th>
+                            <th class="text-center">Saúde</th>
+                            <th class="text-center">Educação</th>
+                            <th class="text-center">Mortalidade</th>
+                            <th class="pe-3 text-end">Nota</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for b in ranking_top10 %}
+                            <tr>
+                                <td class="ps-3">{{ forloop.counter }}</td>
+                                <td>{{ b.bairro }}</td>
+                                <td class="text-center">{{ b.saude|floatformat:1 }}</td>
+                                <td class="text-center">{{ b.educacao|floatformat:1 }}</td>
+                                <td class="text-center">{{ b.mortalidade|floatformat:1 }}</td>
+                                <td class="pe-3 text-end">
+                                    <strong>{{ b.nota|floatformat:1 }}</strong>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    <!-- RESULTADO DO CEP + MAPA -->
+    {% if resultado %}
+        <div class="card card-dark shadow-sm mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Resultado da consulta ({{ origem }})</span>
+                <span class="badge bg-primary">
+                    {{ resultado.bairro }} · {{ resultado.localidade }}/{{ resultado.uf }}
+                </span>
+            </div>
+            <div class="card-body">
+                <div class="row g-4">
+                    <div class="col-md-6">
+                        <p class="mb-1"><b>CEP:</b> {{ resultado.cep }}</p>
+                        <p class="mb-1"><b>Logradouro:</b> {{ resultado.logradouro }}</p>
+                        <p class="mb-1"><b>Complemento:</b> {{ resultado.complemento }}</p>
+                        <p class="mb-1"><b>Bairro:</b> {{ resultado.bairro }}</p>
+                        <p class="mb-1"><b>Cidade:</b> {{ resultado.localidade }}</p>
+                        <p class="mb-1"><b>UF:</b> {{ resultado.uf }}</p>
+                        <p class="mb-1"><b>IBGE:</b> {{ resultado.ibge }}</p>
+                        <p class="mb-1"><b>DDD:</b> {{ resultado.ddd }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        {% if resultado.latitude and resultado.longitude %}
+                            <h6>Localização aproximada</h6>
+                            <div id="map"></div>
+                        {% else %}
+                            <div class="alert alert-secondary mt-2">
+                                Não há coordenadas geográficas cadastradas para este CEP.
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    <!-- VALOR POR M² (MERCADO LIVRE) + CALCULADORA -->
+    {% if preco_m2 %}
+        <div class="card card-dark shadow-sm mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <strong>Estimativa de valor do metro quadrado</strong><br>
+                    <small class="text-secondary">
+                        Baseado em anúncios recentes de imóveis para {{ resultado.bairro }} ({{ preco_m2.fonte }}).
+                    </small>
+                </div>
+                <span class="badge badge-soft">
+                    Amostra: {{ preco_m2.amostras }} imóveis
+                </span>
+            </div>
+            <div class="card-body">
+                <div class="row g-4">
+                    <div class="col-md-6">
+                        <p class="mb-1">
+                            <b>Valor médio por m²:</b><br>
+                            R$
+                            {% if preco_m2.media_m2 %}
+                                {{ preco_m2.media_m2|floatformat:2 }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </p>
+                        <p class="mb-1">
+                            <b>Valor mediano por m²:</b><br>
+                            R$
+                            {% if preco_m2.mediana_m2 %}
+                                <span id="preco-m2-mediano">{{ preco_m2.mediana_m2|floatformat:2 }}</span>
+                            {% else %}
+                                —
+                            {% endif %}
+                        </p>
+                        <small class="text-secondary">
+                            * Valores aproximados, podem variar conforme características específicas do imóvel.
+                        </small>
+                    </div>
+
+                    <!-- Calculadora -->
+                    <div class="col-md-6">
+                        <h6>Calculadora de valor estimado do imóvel</h6>
+                        <div class="mb-2">
+                            <label for="area_m2" class="form-label">Área do imóvel (m²)</label>
+                            <input type="number" min="1" step="1"
+                                   id="area_m2"
+                                   class="form-control form-control-sm"
+                                   placeholder="Ex: 75">
+                        </div>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="calcularValorImovel()">
+                            Calcular valor estimado
+                        </button>
+                        <p class="mt-2 mb-0" id="resultado_valor_imovel"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    <!-- CRIMINALIDADE -->
+    {% if crime_stats %}
+        <div class="card card-dark shadow-sm mb-4">
+            <div class="card-header">
+                Criminalidade no bairro — <strong>{{ crime_stats.bairro }}</strong>
+            </div>
+            <div class="card-body">
+                <p><b>Último período:</b> {{ crime_stats.mes }}/{{ crime_stats.ano }}</p>
+                <p>
+                    <b>Taxa no último mês:</b>
+                    {% if crime_stats.taxa_100k %}
+                        {{ crime_stats.taxa_100k|floatformat:3 }} ocorrências / 100 mil hab.
+                        ({{ crime_stats.ocorrencias }} ocorrências registradas)
+                    {% else %}
+                        Não disponível
+                    {% endif %}
+                </p>
+                <p>
+                    <b>Média últimos 12 meses:</b>
+                    Não disponível
+                </p>
+                <p>
+                    <b>Nível de criminalidade:</b>
+                    {{ crime_stats.nivel_calculado }}
+                </p>
+            </div>
+        </div>
+    {% elif resultado %}
+        <div class="alert alert-info mb-4">
+            Ainda não há dados de criminalidade cadastrados para este bairro.
+        </div>
+    {% endif %}
+
+    <!-- HOSPITAIS / UBS / FARMÁCIAS -->
+    {% if hospitais %}
+        <div class="card card-dark shadow-sm mb-4">
+            <div class="card-header">
+                Estabelecimentos de saúde próximos (raio ~3 km)
+            </div>
+            <div class="card-body p-0">
+                <ul class="list-group list-group-flush">
+                    {% for h in hospitais %}
+                        <li class="list-group-item bg-transparent text-light d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>{{ h.nome }}</strong><br>
+                                <small class="text-secondary">Tipo: {{ h.tipo }}</small>
+                            </div>
+                            <span class="badge bg-primary rounded-pill">
+                                {{ h.distancia_km }} km
+                            </span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    {% elif resultado %}
+        <div class="alert alert-info mb-4">
+            Nenhum hospital/UBS/farmácia foi encontrado próximo a este CEP (ou o serviço de mapas não respondeu).
+        </div>
+    {% endif %}
+
+    <!-- ESCOLAS -->
+    {% if escolas %}
+        <div class="card card-dark shadow-sm mb-5">
+            <div class="card-header">
+                Escolas e instituições de ensino próximas (raio ~3 km)
+            </div>
+            <div class="card-body p-0">
+                <ul class="list-group list-group-flush">
+                    {% for e in escolas %}
+                        <li class="list-group-item bg-transparent text-light d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>{{ e.nome }}</strong><br>
+                                <small class="text-secondary">Tipo: {{ e.tipo }}</small>
+                            </div>
+                            <span class="badge bg-success rounded-pill">
+                                {{ e.distancia_km }} km
+                            </span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    {% elif resultado %}
+        <div class="alert alert-secondary mb-5">
+            Nenhuma escola/creche/faculdade foi encontrada próximo a este CEP (ou o serviço de mapas não respondeu).
+        </div>
+    {% endif %}
+
+</div>
+
+<!-- MAPA -->
+{% if resultado and resultado.latitude and resultado.longitude %}
+<script>
+    const lat = {{ resultado.latitude }};
+    const lon = {{ resultado.longitude }};
+
+    const map = L.map('map').setView([lat, lon], 16);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    L.marker([lat, lon])
+        .addTo(map)
+        .bindPopup("Localização estimada do CEP")
+        .openPopup();
+</script>
+{% endif %}
+
+<!-- CALCULADORA VALOR IMÓVEL -->
+{% if preco_m2 %}
+<script>
+function formatarMoedaBRL(valor) {
+    return valor.toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL'
+    });
+}
+
+function calcularValorImovel() {
+    const areaInput = document.getElementById('area_m2');
+    const saida = document.getElementById('resultado_valor_imovel');
+
+    if (!areaInput || !saida) return;
+
+    const area = parseFloat(areaInput.value.replace(',', '.'));
+    if (isNaN(area) || area <= 0) {
+        saida.innerHTML = '<span class="text-warning">Informe uma área válida em m².</span>';
+        return;
+    }
+
+    const m2_mediano = parseFloat('{{ preco_m2.mediana_m2|default:"0"|floatformat:2 }}'.replace(',', '.'));
+    if (!m2_mediano || m2_mediano <= 0) {
+        saida.innerHTML = '<span class="text-warning">Valor por m² não disponível para este bairro.</span>';
+        return;
+    }
+
+    const valor = area * m2_mediano;
+    saida.innerHTML = `
+        Valor estimado do imóvel para <b>${area.toFixed(0)} m²</b>:
+        <b>${formatarMoedaBRL(valor)}</b>
+    `;
+}
+</script>
+{% endif %}
+
+<!-- AUTOCOMPLETE -->
+<script>
+const campoCEP = document.getElementById("cep");
+const sugestoesDiv = document.getElementById("sugestoes");
+let timeout = null;
+
+campoCEP.addEventListener("input", function() {
+    const q = campoCEP.value.trim();
+    clearTimeout(timeout);
+
+    if (q.length < 2) {
+        sugestoesDiv.innerHTML = "";
+        return;
+    }
+
+    timeout = setTimeout(() => {
+        fetch(`/buscar-inteligente/?q=${encodeURIComponent(q)}`)
+            .then(res => res.json())
+            .then(data => {
+                sugestoesDiv.innerHTML = "";
+
+                if (!data.resultados || data.resultados.length === 0) return;
+
+                data.resultados.forEach(item => {
+                    const div = document.createElement("div");
+                    div.classList.add("list-group-item", "list-group-item-action");
+
+                    div.innerHTML = `
+                        <b>${item.cep}</b> —
+                        ${item.logradouro || 'Sem logradouro'},
+                        ${item.bairro} —
+                        ${item.localidade}/${item.uf}
+                    `;
+
+                    div.onclick = () => {
+                        campoCEP.value = item.cep;
+                        sugestoesDiv.innerHTML = "";
+                    };
+
+                    sugestoesDiv.appendChild(div);
+                });
+            })
+            .catch(() => {
+                sugestoesDiv.innerHTML = "";
+            });
+    }, 300);
+});
+</script>
+
+</body>
+</html>
